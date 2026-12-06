@@ -11,3 +11,5 @@
 | 18/11/2026 | Traitements de ANO-01, ANO-06, ANO-08 et ANO-09 | Détail dans `docs/anomalies.md`. |
 | 19/11/2026 | ANO-01 : une ligne `lieux` par accident, la plus renseignée | Les lignes en plus sont les autres voies d'une intersection ; le choix déplace la répartition des `vma` de moins d'un point. |
 | 20/11/2026 | Une seule population par département pour les 6 années | geo.api.gouv.fr ne sert que les populations légales les plus récentes ; la population d'un département varie de moins de 1 % par an, l'erreur sur les taux reste faible. |
+| 06/12/2026 | H5 : avant = janvier 2019 à février 2020, après = septembre 2021 à décembre 2024, mars 2020 à août 2021 exclu | Le Covid perturbe le trafic jusqu'à l'été 2021, et la mesure date du 30/08/2021. Les deux périodes n'ayant pas la même durée, on compare des moyennes par mois. |
+| 06/12/2026 | H5 testée par un khi-deux sur les totaux zone × période | Il teste si la part de Paris dans les accidents de Paris et de la petite couronne a changé entre avant et après, ce qui revient à demander si Paris a évolué autrement que la petite couronne. |

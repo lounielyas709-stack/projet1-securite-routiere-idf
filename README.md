@@ -50,7 +50,7 @@ pip install -r requirements.txt
 ## Reproduire l'analyse
 
 1. Télécharger les données : `python src/download.py`
-2. Exécuter `notebooks/01_exploration.ipynb`
+2. Exécuter les notebooks de `notebooks/` dans l'ordre de leur numéro
 3. Lancer le tableau de bord : `streamlit run app/dashboard.py`
 
 ## Résultats principaux

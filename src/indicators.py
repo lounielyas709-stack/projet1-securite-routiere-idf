@@ -128,3 +128,68 @@ def accidents_mortels(tables):
     return caracteristiques.loc[
         caracteristiques["Num_Acc"].isin(tues), ["Num_Acc", "dep", "lat", "long"]
     ].dropna(subset=["lat", "long"])
+
+
+# Paris à 30 km/h (H5)
+
+FIN_AVANT = pd.Timestamp("2020-02-01")  # dernier mois avant le premier confinement
+DEBUT_APRES = pd.Timestamp("2021-09-01")  # premier mois complet à 30 km/h (30/08/2021)
+
+
+def accidents_paris_pc(tables):
+    """Accidents de Paris et de la petite couronne : zone, mois, période, tués et vma."""
+    caracteristiques = tables["caracteristiques"]
+    accidents = caracteristiques[caracteristiques["dep"].isin(["75", "92", "93", "94"])]
+    accidents = accidents[["Num_Acc", "dep", "an", "mois"]].copy()
+    accidents["zone"] = accidents["dep"].map(zone)
+    accidents["date"] = pd.to_datetime(
+        {"year": accidents["an"], "month": accidents["mois"], "day": 1}
+    )
+    accidents["periode"] = pd.NA
+    accidents.loc[accidents["date"] <= FIN_AVANT, "periode"] = "avant"
+    accidents.loc[accidents["date"] >= DEBUT_APRES, "periode"] = "après"
+
+    usagers = tables["usagers"]
+    tues = usagers[usagers["grav"] == 2].groupby("Num_Acc").size().rename("tues")
+    accidents = accidents.join(tues, on="Num_Acc")
+    accidents["tues"] = accidents["tues"].fillna(0).astype(int)
+    vma = tables["lieux"][["Num_Acc", "vma"]]
+    return accidents.merge(vma, on="Num_Acc", how="left", validate="one_to_one")
+
+
+def part_voies_30(accidents):
+    """Part des accidents sur une voie limitée à 30 km/h ou moins, par zone et par année."""
+    connus = accidents[accidents["vma"].notna()]
+    return (
+        (connus["vma"] <= 30).groupby([connus["zone"], connus["an"]]).mean().unstack()
+    )
+
+
+def par_mois(accidents):
+    """Accidents et tués par mois, une colonne par zone."""
+    return (
+        accidents.groupby(["date", "zone"])
+        .agg(accidents=("Num_Acc", "size"), tues=("tues", "sum"))
+        .unstack("zone")
+    )
+
+
+def avant_apres(accidents, colonne):
+    """Moyenne mensuelle avant et après le 30 km/h, par zone, et évolution en %.
+
+    `colonne` vaut "accidents" ou "tues". Renvoie aussi la p-valeur du khi-deux sur
+    les totaux zone × période : il teste si la part de Paris a changé entre les deux
+    périodes, c'est-à-dire si Paris a évolué autrement que la petite couronne.
+    """
+    retenus = accidents[accidents["periode"].notna()]
+    if colonne == "accidents":
+        totaux = retenus.groupby(["zone", "periode"]).size()
+    else:
+        totaux = retenus.groupby(["zone", "periode"])[colonne].sum()
+    totaux = totaux.unstack()[["avant", "après"]]
+    _, p_valeur, _, _ = chi2_contingency(totaux)
+
+    nb_mois = retenus.groupby("periode")["date"].nunique()
+    tableau = totaux / nb_mois[["avant", "après"]]
+    tableau["évolution"] = tableau["après"] / tableau["avant"] - 1
+    return tableau, p_valeur
