@@ -10,3 +10,4 @@
 | 18/11/2026 | Tableau de bord partagé : David fait la structure et les filtres, Selyan les indicateurs clés | C'est la plus grosse pièce commune ; à deux, elle avance pendant que chacun mène son axe. |
 | 18/11/2026 | Traitements de ANO-01, ANO-06, ANO-08 et ANO-09 | Détail dans `docs/anomalies.md`. |
 | 19/11/2026 | ANO-01 : une ligne `lieux` par accident, la plus renseignée | Les lignes en plus sont les autres voies d'une intersection ; le choix déplace la répartition des `vma` de moins d'un point. |
+| 20/11/2026 | Une seule population par département pour les 6 années | geo.api.gouv.fr ne sert que les populations légales les plus récentes ; la population d'un département varie de moins de 1 % par an, l'erreur sur les taux reste faible. |

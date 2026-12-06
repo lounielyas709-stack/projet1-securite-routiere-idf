@@ -24,6 +24,8 @@ Les définitions, les colonnes utilisées et les hypothèses testées sont dans 
 | Licence | Licence Ouverte Etalab 2.0 |
 | Fichiers | caractéristiques, lieux, véhicules, usagers ; un fichier de chaque par année |
 | Périmètre retenu | Île-de-France (75, 77, 78, 91, 92, 93, 94, 95), 2019 à 2024 |
+| Population | populations légales INSEE par commune, sommées par département, via [geo.api.gouv.fr](https://geo.api.gouv.fr) |
+| Contours des départements | IGN Admin Express (Licence Ouverte), via [france-geojson](https://github.com/gregoiredavid/france-geojson) |
 | Date de téléchargement | écrite par `src/download.py` dans `data/raw/date_telechargement.txt` |
 
 Les fichiers bruts ne sont pas versionnés. `src/download.py` les place dans `data/raw/`.
