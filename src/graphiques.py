@@ -126,3 +126,29 @@ def barres_taux(tableau, titre, couleur_mise_en_avant=None, horizontal=True):
             ha="right", va="bottom", fontsize=8)  # fmt: skip
     fig.tight_layout()
     return fig
+
+
+def courbes_par_an(tableau, titre, axe, couleurs=None):
+    """Une courbe par colonne de `tableau`, avec une année par ligne.
+
+    `couleurs` associe un nom de colonne à une couleur ; les colonnes absentes sont
+    grises. 2020 est grisée : année de confinement (ANO-12).
+    """
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    if 2020 in tableau.index:
+        ax.axvspan(2019.5, 2020.5, color="#e5e7eb", zorder=0)
+        ax.text(2020, 0.97, "Confinement", transform=ax.get_xaxis_transform(),
+                ha="center", va="top", fontsize=8, color="#4b5563")  # fmt: skip
+    for nom in tableau.columns:
+        couleur = (couleurs or {}).get(nom, "#9ca3af")
+        ax.plot(tableau.index, tableau[nom], marker="o", linewidth=2,
+                color=couleur, label=nom)  # fmt: skip
+    ax.set_xticks(tableau.index)
+    ax.set_ylabel(axe)
+    ax.set_ylim(bottom=0)
+    ax.set_title(titre, loc="left")
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1, 1))
+    ax.spines[["top", "right"]].set_visible(False)
+    citer_source(ax)
+    fig.tight_layout()
+    return fig
