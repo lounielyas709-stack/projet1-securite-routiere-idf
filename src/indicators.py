@@ -268,7 +268,8 @@ def indicateurs_cles(tables):
 
     Renvoie un dictionnaire : accidents, accidents graves, tués, blessés hospitalisés,
     usagers impliqués, taux de gravité (part des usagers tués ou hospitalisés, hors
-    usagers sans gravité, ANO-06) et nombre d'années couvertes.
+    usagers sans gravité, ANO-06), nombre d'années couvertes, et l'évolution des tués
+    entre la première et la dernière année (voir `evolution_tues`).
     """
     usagers = tables["usagers"]
     connus = usagers[usagers["grav"].notna()]
@@ -281,4 +282,77 @@ def indicateurs_cles(tables):
         "usagers": len(usagers),
         "taux_gravite": nb_graves / len(connus) if len(connus) else float("nan"),
         "annees": tables["caracteristiques"]["an"].nunique(),
+        **evolution_tues(tables),
     }
+
+
+def evolution_tues(tables):
+    """Tués de la dernière année comparés à ceux de la première année des tables.
+
+    Renvoie premiere_annee, derniere_annee et evolution (NaN avec une seule année).
+    """
+    annees = tables["caracteristiques"][["Num_Acc", "an"]]
+    tues = tables["usagers"].loc[tables["usagers"]["grav"] == 2, ["Num_Acc"]]
+    par_an = tues.merge(annees, on="Num_Acc", validate="many_to_one")[
+        "an"
+    ].value_counts()
+    premiere, derniere = annees["an"].min(), annees["an"].max()
+    evolution = (
+        par_an.get(derniere, 0) / par_an[premiere] - 1
+        if premiere != derniere and par_an.get(premiere, 0) > 0
+        else float("nan")
+    )
+    return {
+        "premiere_annee": premiere,
+        "derniere_annee": derniere,
+        "evolution_tues": evolution,
+    }
+
+
+# Axe Quand (panneau du tableau de bord)
+
+JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+
+
+def graves_par_heure_et_jour(tables, pas=4):
+    """Accidents graves par tranche horaire (lignes) et jour de la semaine (colonnes).
+
+    `pas` est la largeur des tranches en heures : 4 donne 0h-4h, 4h-8h, ... 20h-24h.
+    """
+    caracteristiques = tables["caracteristiques"]
+    graves = caracteristiques[
+        caracteristiques["Num_Acc"].isin(accidents_graves(tables["usagers"]))
+        & caracteristiques["heure"].notna()
+    ]
+    date = pd.to_datetime(
+        {"year": graves["an"], "month": graves["mois"], "day": graves["jour"]}
+    )
+    debut = (graves["heure"] // pas * pas).astype(int)
+    tableau = pd.crosstab(
+        debut.map(lambda h: f"{h}h-{h + pas}h").rename("heure"),
+        date.dt.dayofweek.map(dict(enumerate(JOURS))).rename("jour"),
+    )
+    ordre_heures = [f"{h}h-{h + pas}h" for h in range(0, 24, pas)]
+    return tableau.reindex(index=ordre_heures, columns=JOURS, fill_value=0)
+
+
+def accidents_par_an(tables, zones=("Paris", "Petite couronne")):
+    """Accidents corporels par année (lignes) et par zone (colonnes)."""
+    caracteristiques = tables["caracteristiques"]
+    accidents = caracteristiques.assign(zone=caracteristiques["dep"].map(zone))
+    accidents = accidents[accidents["zone"].isin(zones)]
+    return accidents.groupby(["an", "zone"]).size().unstack()
+
+
+# Axe Conditions (panneau du tableau de bord)
+
+
+def taux_par_vitesse(usagers):
+    """Taux de gravité par vitesse maximale autorisée, Paris et reste de l'IDF en colonnes.
+
+    `usagers` vient de `usagers_contexte` ; les usagers sans vitesse connue (ANO-08)
+    sont exclus par le groupement.
+    """
+    territoire = (usagers["dep"] == "75").map({True: "Paris", False: "Reste de l'IDF"})
+    tableau = taux_gravite(usagers.assign(territoire=territoire), ["vma", "territoire"])
+    return tableau

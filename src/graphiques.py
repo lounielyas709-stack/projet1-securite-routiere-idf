@@ -3,6 +3,7 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from src.carte import PALETTE
 from src.indicators import DEBUT_APRES, FIN_AVANT
 
 COULEURS_ZONES = {"Paris": "#c2410c", "Petite couronne": "#475569"}
@@ -61,12 +62,33 @@ def courbe_base_100(mensuel, legende, lissage, titre=None):
     return fig
 
 
-def barres_pourcentages(tableau, titre, axe, couleurs=None):
+def etiqueter(ax, tableau, notes=None):
+    """Écrit chaque pourcentage au bout de sa barre, rien pour une valeur vide.
+
+    Les valeurs sont lues dans `tableau` (en %) et non sur les barres : pandas dessine
+    une valeur vide comme une barre de longueur 0, qui afficherait « 0,0 % ».
+    """
+    series = (
+        [tableau] if isinstance(tableau, pd.Series) else [tableau[c] for c in tableau]
+    )
+    for barres, valeurs in zip(ax.containers, series):
+        etiquettes = [
+            "" if pd.isna(v) else f"{v:.1f} %".replace(".", ",") for v in valeurs
+        ]
+        if notes is not None and isinstance(tableau, pd.Series):
+            etiquettes = [
+                f"{e} · {n}" for e, n in zip(etiquettes, notes[tableau.index])
+            ]
+        ax.bar_label(barres, labels=etiquettes, padding=3, fontsize=8)
+
+
+def barres_pourcentages(tableau, titre, axe, couleurs=None, notes=None):
     """Barres horizontales de proportions, affichées en %.
 
     `tableau` est une Series (une barre par ligne) ou un DataFrame (une barre par
     colonne dans chaque ligne), avec des valeurs entre 0 et 1. Les valeurs vides
     ne sont pas dessinées. `couleurs` associe un nom de colonne à une couleur.
+    `notes` (Series seulement) ajoute un texte après le pourcentage de chaque barre.
     """
     tableau = tableau * 100
     nb_barres = tableau.size
@@ -82,9 +104,7 @@ def barres_pourcentages(tableau, titre, axe, couleurs=None):
             linewidth=2,
         )
         ax.legend(frameon=False, loc="lower right")
-    for barres in ax.containers:
-        etiquettes = [f"{v:.1f} %".replace(".", ",") for v in barres.datavalues]
-        ax.bar_label(barres, labels=etiquettes, padding=3, fontsize=8)
+    etiqueter(ax, tableau, notes)
     ax.invert_yaxis()  # première ligne du tableau en haut
     ax.set_xlabel(axe)
     ax.set_ylabel("")
@@ -92,6 +112,34 @@ def barres_pourcentages(tableau, titre, axe, couleurs=None):
     ax.spines[["top", "right"]].set_visible(False)
     ax.margins(x=0.12)  # place pour les étiquettes au bout des barres
     citer_source(ax, hauteur=-0.6 / (1.2 + 0.45 * nb_barres))
+    fig.tight_layout()
+    return fig
+
+
+def colonnes_pourcentages(tableau, titre, axe, couleurs):
+    """Colonnes groupées de proportions, en %.
+
+    Un groupe par ligne de `tableau`, une colonne par colonne de `tableau`, avec des
+    valeurs entre 0 et 1 ; les valeurs vides ne sont pas dessinées.
+    """
+    tableau = tableau * 100
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    tableau.plot.bar(
+        ax=ax,
+        color=[couleurs[c] for c in tableau.columns],
+        width=0.8,
+        edgecolor="white",
+        linewidth=2,
+        rot=0,
+    )
+    etiqueter(ax, tableau)
+    ax.legend(frameon=False, loc="upper left")
+    ax.set_ylabel(axe)
+    ax.set_xlabel("")
+    ax.set_title(titre, loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.margins(y=0.1)
+    citer_source(ax)
     fig.tight_layout()
     return fig
 
@@ -118,5 +166,29 @@ def courbes_par_an(tableau, titre, axe, couleurs=None):
     ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1, 1))
     ax.spines[["top", "right"]].set_visible(False)
     citer_source(ax)
+    fig.tight_layout()
+    return fig
+
+
+def carte_chaleur(tableau, titre, legende):
+    """Tableau de comptes en couleurs, avec la valeur écrite dans chaque case.
+
+    Même palette orange que la carte des départements : plus c'est foncé, plus il y a
+    d'accidents graves.
+    """
+    fig, ax = plt.subplots(figsize=(7, 3.8))
+    image = ax.imshow(tableau.to_numpy(), cmap=PALETTE, aspect="auto")
+    ax.set_xticks(range(tableau.shape[1]), tableau.columns)
+    ax.set_yticks(range(tableau.shape[0]), tableau.index)
+    ax.tick_params(length=0)
+    ax.xaxis.tick_top()
+    for i in range(tableau.shape[0]):
+        for j in range(tableau.shape[1]):
+            ax.text(j, i, tableau.iat[i, j], ha="center", va="center", fontsize=8)
+    for cote in ax.spines.values():
+        cote.set_visible(False)
+    fig.colorbar(image, ax=ax, shrink=0.8, label=legende)
+    ax.set_title(titre, loc="left", pad=22)
+    citer_source(ax, hauteur=-0.1)
     fig.tight_layout()
     return fig

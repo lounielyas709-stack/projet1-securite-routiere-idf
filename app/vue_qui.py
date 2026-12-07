@@ -192,6 +192,46 @@ def section_evolution(usagers):
     )
 
 
+# Le panneau de la vue d'ensemble regroupe vélo et trottinette, comme la maquette
+GROUPES_PANNEAU = {
+    "Piéton": "Piéton",
+    "Deux-roues motorisé": "Deux-roues motorisé",
+    "Vélo": "Vélo ou EDP",
+    "Trottinette ou EDP": "Vélo ou EDP",
+    "Voiture": "Voiture",
+}
+
+
+def panneau(tables):
+    """Panneau de la vue d'ensemble : taux de gravité par mode, nombre de tués en note."""
+    usagers = ind.usagers_qui(tables)
+    usagers["groupe"] = usagers["mode"].astype(str).map(GROUPES_PANNEAU)
+    tableau = ind.taux_gravite(usagers, "groupe")
+    tableau["tues"] = ind.taux_gravite(usagers, "groupe", codes=[2])["graves"]
+    tableau = tableau[tableau["usagers"] >= SEUIL_USAGERS]
+    if tableau.empty:
+        st.info("Trop peu d'usagers avec les filtres choisis.")
+        return
+
+    ordre = [g for g in dict.fromkeys(GROUPES_PANNEAU.values()) if g in tableau.index]
+    tableau = tableau.loc[ordre]
+    premier = tableau["taux"].idxmax()
+    titre = (
+        f"{premier} : {pourcent(tableau.loc[premier, 'taux'])} des usagers impliqués "
+        "sont tués ou hospitalisés"
+    )
+    notes = tableau["tues"].map(lambda n: f"{n} tués")
+    montrer(
+        barres_pourcentages(
+            tableau["taux"], titre, "Usagers tués ou hospitalisés (%)", notes=notes
+        )
+    )
+    st.caption(
+        "Le taux compare des groupes de tailles très différentes ; le nombre de tués "
+        "rappelle combien de personnes il représente (H4)."
+    )
+
+
 def afficher(tables):
     """Dessine la partie « Qui » avec les tables (déjà filtrées) reçues."""
     st.header("Qui : les usagers les plus touchés")

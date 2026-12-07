@@ -45,13 +45,13 @@ def montrer(figure):
     plt.close(figure)  # sinon pyplot garde chaque figure ouverte en mémoire
 
 
-def section_departements(tables):
-    st.subheader("Départements")
+def carte(tables):
+    """Carte des accidents graves par habitant ; renvoie le tableau par département."""
     par_departement = ind.graves_par_departement(tables, ind.charger_population())
     par_departement = par_departement.dropna(subset=["accidents_graves"])
     if par_departement.empty:
         st.info("Aucun accident grave avec les filtres choisis.")
-        return
+        return None
 
     premier = par_departement.iloc[0]
     titre = (
@@ -72,6 +72,14 @@ def section_departements(tables):
         "Le taux de Paris est surestimé : beaucoup de personnes y circulent sans y "
         "habiter et ne sont pas comptées dans sa population."
     )
+    return par_departement
+
+
+def section_departements(tables):
+    st.subheader("Départements")
+    par_departement = carte(tables)
+    if par_departement is None:
+        return
 
     detail = par_departement.rename(
         columns={
@@ -209,6 +217,11 @@ def section_paris_30(tables):
         "qu'elle en est la cause : la circulation a baissé et le vélo a augmenté à "
         "Paris sur la même période, et nous n'avons pas de données de trafic."
     )
+
+
+def panneau(tables):
+    """Panneau de la vue d'ensemble : la carte seule."""
+    carte(tables)
 
 
 def afficher(tables):
