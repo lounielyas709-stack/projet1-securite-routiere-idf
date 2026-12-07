@@ -6,15 +6,22 @@ import pandas as pd
 from src.indicators import DEBUT_APRES, FIN_AVANT
 
 COULEURS_ZONES = {"Paris": "#c2410c", "Petite couronne": "#475569"}
+COULEURS_AGG = {"Hors agglomération": "#257de0", "En agglomération": "#00b894"}
 DATE_30 = pd.Timestamp("2021-08-30")
+SOURCE = "Source : ONISR, BAAC 2019-2024"
 
 
-def courbe_base_100(mensuel, legende, lissage):
+def citer_source(ax, hauteur=-0.12):
+    """Écrit la source en bas à droite du graphique."""
+    ax.text(1, hauteur, SOURCE, transform=ax.transAxes, ha="right", fontsize=8)
+
+
+def courbe_base_100(mensuel, legende, lissage, titre=None):
     """Évolution mensuelle de Paris et de la petite couronne, en base 100.
 
     `mensuel` a une colonne par zone et un mois par ligne. La base 100 est la moyenne
     de la période « avant » (janvier 2019 à février 2020). `lissage` est la largeur,
-    en mois, de la moyenne glissante centrée.
+    en mois, de la moyenne glissante centrée. `titre` remplace le titre par défaut.
     """
     base = mensuel[mensuel.index <= FIN_AVANT].mean()
     indice = (mensuel / base * 100).rolling(lissage, center=True).mean()
@@ -44,18 +51,47 @@ def courbe_base_100(mensuel, legende, lissage):
 
     ax.set_ylabel(f"{legende}, base 100 = 2019 à fév. 2020")
     ax.set_title(
-        f"{legende} à Paris et en petite couronne (moyenne glissante sur {lissage} mois)"
+        titre
+        or f"{legende} à Paris et en petite couronne (moyenne glissante sur {lissage} mois)"
     )
     ax.legend(frameon=False, loc="lower left")
     ax.spines[["top", "right"]].set_visible(False)
-    ax.text(
-        1,
-        -0.12,
-        "Source : ONISR, BAAC 2019-2024",
-        transform=ax.transAxes,
-        ha="right",
-        fontsize=8,
-    )
+    citer_source(ax)
+    fig.tight_layout()
+    return fig
+
+
+def barres_pourcentages(tableau, titre, axe, couleurs=None):
+    """Barres horizontales de proportions, affichées en %.
+
+    `tableau` est une Series (une barre par ligne) ou un DataFrame (une barre par
+    colonne dans chaque ligne), avec des valeurs entre 0 et 1. Les valeurs vides
+    ne sont pas dessinées. `couleurs` associe un nom de colonne à une couleur.
+    """
+    tableau = tableau * 100
+    nb_barres = tableau.size
+    fig, ax = plt.subplots(figsize=(9, 1.2 + 0.45 * nb_barres))
+    if isinstance(tableau, pd.Series):
+        tableau.plot.barh(ax=ax, color="#257de0", width=0.7, edgecolor="white")
+    else:
+        tableau.plot.barh(
+            ax=ax,
+            color=[couleurs[c] for c in tableau.columns] if couleurs else None,
+            width=0.8,
+            edgecolor="white",
+            linewidth=2,
+        )
+        ax.legend(frameon=False, loc="lower right")
+    for barres in ax.containers:
+        etiquettes = [f"{v:.1f} %".replace(".", ",") for v in barres.datavalues]
+        ax.bar_label(barres, labels=etiquettes, padding=3, fontsize=8)
+    ax.invert_yaxis()  # première ligne du tableau en haut
+    ax.set_xlabel(axe)
+    ax.set_ylabel("")
+    ax.set_title(titre, loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.margins(x=0.12)  # place pour les étiquettes au bout des barres
+    citer_source(ax, hauteur=-0.6 / (1.2 + 0.45 * nb_barres))
     fig.tight_layout()
     return fig
 
