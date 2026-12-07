@@ -24,6 +24,7 @@ POSITIONS_ZOOM = {
 PALETTE = colors.LinearSegmentedColormap.from_list(
     "oranges_clairs", colormaps["Oranges"]([0.08, 0.3, 0.55])
 )
+GRIS_ABSENT = "#e5e7eb"  # département sans valeur, par exemple retiré par un filtre
 
 
 def contours_exterieurs(geometrie):
@@ -43,7 +44,8 @@ def centre(geometrie):
 def panneau(ax, contours, valeurs, norme, points, zoom):
     for departement in contours["features"]:
         code = departement["properties"]["code"]
-        couleur = PALETTE(norme(valeurs[code]))
+        valeur = valeurs.get(code, math.nan)
+        couleur = GRIS_ABSENT if math.isnan(valeur) else PALETTE(norme(valeur))
         for anneau in contours_exterieurs(departement["geometry"]):
             ax.add_patch(
                 Polygon(
@@ -66,8 +68,10 @@ def panneau(ax, contours, valeurs, norme, points, zoom):
         if (code in PETITE_COURONNE) != zoom:
             continue
         x, y = POSITIONS_ZOOM[code] if zoom else centre(departement["geometry"])
+        valeur = valeurs.get(code, math.nan)
+        etiquette = code if math.isnan(valeur) else f"{code} · {valeur:.0f}"
         ax.text(
-            x, y, f"{code} · {valeurs[code]:.0f}", ha="center", va="center",
+            x, y, etiquette, ha="center", va="center",
             fontsize=8, weight="bold", zorder=4,
             bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.85},
         )  # fmt: skip
@@ -89,16 +93,19 @@ def panneau(ax, contours, valeurs, norme, points, zoom):
         )  # fmt: skip
 
 
-def carte_departements(contours, valeurs, legende, points=None):
+def carte_departements(contours, valeurs, legende, points=None, titre=None):
     """Dessine la carte et renvoie la figure.
 
     contours : GeoJSON des départements (indicators.charger_contours)
-    valeurs : dict ou Series {code département: valeur} qui colore chaque département
+    valeurs : dict ou Series {code département: valeur} qui colore chaque département ;
+        un département absent ou sans valeur est grisé
     legende : texte sous l'échelle de couleur
     points : DataFrame avec des colonnes lat et long, dessinées en points (facultatif)
+    titre : titre au-dessus des deux panneaux (facultatif)
     """
-    valeurs = dict(valeurs)  # accepte aussi une Series pandas
-    norme = colors.Normalize(vmin=min(valeurs.values()), vmax=max(valeurs.values()))
+    valeurs = {code: float(v) for code, v in dict(valeurs).items()}  # Series acceptée
+    connues = [v for v in valeurs.values() if not math.isnan(v)]
+    norme = colors.Normalize(vmin=min(connues), vmax=max(connues))
     figure, (vue, zoom) = plt.subplots(
         1, 2, figsize=(10, 5), gridspec_kw={"width_ratios": [1.15, 1]}
     )
@@ -110,4 +117,6 @@ def carte_departements(contours, valeurs, legende, points=None):
         orientation="horizontal", fraction=0.05, pad=0.03, shrink=0.5,
     )  # fmt: skip
     echelle.set_label(legende)
+    if titre:
+        figure.suptitle(titre, x=0.02, ha="left", fontsize=12)
     return figure
