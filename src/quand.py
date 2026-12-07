@@ -39,10 +39,7 @@ def graphique_unique(acc: pd.DataFrame) -> pd.DataFrame:
     ax2.set_ylabel("Part d'accidents graves, en % (courbe)")
 
     ax.set_title("Quand surviennent les accidents graves ?")
-    ax.text(
-        0.99, -0.16, "Source : ONISR, IDF 2019-2024",
-        transform=ax.transAxes, ha="right", fontsize=8,
-    )
+    
     fig.tight_layout()
     fig.savefig(FIG / "quand_unique.png", dpi=150)
     plt.close(fig)
