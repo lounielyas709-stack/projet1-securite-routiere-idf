@@ -22,26 +22,30 @@ def table_accidents() -> pd.DataFrame:
     return acc
 
 
-def graphique_unique(acc: pd.DataFrame) -> pd.DataFrame:
-    """Barres : accidents graves par heure. Courbe : part d'accidents graves."""
+def graphiques(acc: pd.DataFrame) -> pd.DataFrame:
+    """Deux graphiques : nombre, puis pourcentage d'accidents graves par heure."""
     par_h = acc.dropna(subset=["heure"]).groupby("heure")["grave"].agg(["sum", "count"])
     par_h["taux"] = par_h["sum"] / par_h["count"] * 100
 
-    fig, ax = plt.subplots(figsize=(10, 5.2))
+    fig, ax = plt.subplots(figsize=(10, 5))
     ax.bar(par_h.index, par_h["sum"], color="#2b6cb0")
     ax.set_xticks(range(24))
     ax.set_xlabel("Heure")
-    ax.set_ylabel("Accidents graves (barres)")
-
-    ax2 = ax.twinx()
-    ax2.plot(par_h.index, par_h["taux"], color="#c53030", marker="o")
-    ax2.set_ylim(0, None)
-    ax2.set_ylabel("Part d'accidents graves, en % (courbe)")
-
-    ax.set_title("Quand surviennent les accidents graves ?")
-    
+    ax.set_ylabel("Nombre d'accidents graves")
+    ax.set_title("Combien d'accidents graves à chaque heure ?")
     fig.tight_layout()
-    fig.savefig(FIG / "quand_unique.png", dpi=150)
+    fig.savefig(FIG / "quand_nombre.png", dpi=150)
+    plt.close(fig)
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    ax.plot(par_h.index, par_h["taux"], color="#c53030", marker="o")
+    ax.set_xticks(range(24))
+    ax.set_ylim(0, None)
+    ax.set_xlabel("Heure")
+    ax.set_ylabel("% d'accidents graves")
+    ax.set_title("Quelle part des accidents est grave à chaque heure ?")
+    fig.tight_layout()
+    fig.savefig(FIG / "quand_pourcentage.png", dpi=150)
     plt.close(fig)
     return par_h
 
@@ -52,7 +56,7 @@ def main() -> None:
     acc = table_accidents()
     print("Accidents :", len(acc), "| dont graves :", acc["grave"].sum())
 
-    par_h = graphique_unique(acc)
+    par_h = graphiques(acc)
     print("\nPart d'accidents graves par heure (%) :")
     print(par_h["taux"].round(1))
 
