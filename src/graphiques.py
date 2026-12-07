@@ -96,38 +96,6 @@ def barres_pourcentages(tableau, titre, axe, couleurs=None):
     return fig
 
 
-def barres_taux(tableau, titre, couleur_mise_en_avant=None, horizontal=True):
-    """Taux de gravité par groupe, en barres, avec le nombre d'usagers sous chaque barre.
-
-    `tableau` est le résultat de `taux_gravite` (colonnes usagers, graves, taux).
-    `couleur_mise_en_avant` est un dictionnaire {groupe: couleur} pour faire ressortir
-    certaines barres ; les autres sont grises.
-    """
-    couleurs = [
-        (couleur_mise_en_avant or {}).get(groupe, "#94a3b8") for groupe in tableau.index
-    ]
-    etiquettes = [f"{g}\n({n:,} usagers)".replace(",", " ")
-                  for g, n in zip(tableau.index, tableau["usagers"])]  # fmt: skip
-    pourcentages = tableau["taux"] * 100
-
-    if horizontal:
-        fig, ax = plt.subplots(figsize=(9, 0.55 * len(tableau) + 1.2))
-        barres = ax.barh(etiquettes[::-1], pourcentages[::-1], color=couleurs[::-1])
-        ax.set_xlabel("Part des usagers tués ou hospitalisés (%)")
-    else:
-        fig, ax = plt.subplots(figsize=(10, 4.5))
-        barres = ax.bar(etiquettes, pourcentages, color=couleurs)
-        ax.set_ylabel("Part des usagers tués ou hospitalisés (%)")
-        ax.tick_params(axis="x", labelsize=8)
-    ax.bar_label(barres, fmt="%.1f %%", padding=3)
-    ax.set_title(titre)
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.text(1, -0.02, "Source : ONISR, BAAC IDF 2019-2024", transform=fig.transFigure,
-            ha="right", va="bottom", fontsize=8)  # fmt: skip
-    fig.tight_layout()
-    return fig
-
-
 def courbes_par_an(tableau, titre, axe, couleurs=None):
     """Une courbe par colonne de `tableau`, avec une année par ligne.
 

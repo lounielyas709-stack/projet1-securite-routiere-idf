@@ -1,10 +1,12 @@
-"""Partie « Qui » du tableau de bord : chiffres clés, modes de déplacement, âge, H4.
+"""Partie « Qui » du tableau de bord : modes de déplacement, âge, H4, évolution.
 
 `afficher(tables)` reçoit les tables déjà filtrées par la structure commune du tableau
 de bord (même format que `load_idf()`) et dessine la section.
 
-Lancée seule, `streamlit run app/vue_qui.py` l'affiche avec un filtre simple par année
-et par département, en attendant les filtres partagés de `dashboard.py`.
+Les chiffres clés sont dans `app/chiffres_cles.py`, pour être affichés en haut de la page
+d'accueil. Lancée seule, `streamlit run app/vue_qui.py` affiche les chiffres clés puis
+cette section, avec un filtre simple par année et par département, en attendant les
+filtres partagés de `dashboard.py`.
 """
 
 import sys
@@ -21,13 +23,14 @@ from src.cleaning import load_idf
 from src.graphiques import barres_pourcentages, courbes_par_an
 
 SEUIL_USAGERS = 500  # en dessous, un taux de gravité n'est pas affiché
-COULEURS_H4 = {"Deux-roues motorisé": "#d97706", "Voiture": "#475569"}
+# Le vert et le gris ardoise sont déjà pris dans la partie Où (agglomération, zones)
+COULEURS_H4 = {"Deux-roues motorisé": "#d97706", "Voiture": "#111827"}
 COULEURS_MODES = {
     "Piéton": "#b91c1c",
     "Deux-roues motorisé": "#d97706",
     "Trottinette ou EDP": "#7c3aed",
-    "Vélo": "#00b894",
-    "Voiture": "#475569",
+    "Vélo": "#db2777",
+    "Voiture": "#111827",
 }
 
 
@@ -36,21 +39,19 @@ def pourcent(x):
     return f"{x * 100:.1f} %".replace(".", ",")
 
 
-def entier(n):
-    """12171 donne « 12 171 »."""
-    return f"{n:,}".replace(",", " ")
-
-
 def fois(x):
     """8.53 donne « 8,5 »."""
     return f"{x:.1f}".replace(".", ",")
 
 
 def p_texte(p_valeur):
-    """p-valeur lisible : 3e-07 pour une très petite, 0,42 sinon."""
-    return (
-        f"{p_valeur:.0e}" if p_valeur < 0.001 else f"{p_valeur:.2f}".replace(".", ",")
-    )
+    """p-valeur avec son signe : « = 3e-07 », « = 0,42 », ou « < 1e-300 » quand
+    elle est trop petite pour être représentée (le calcul renvoie alors 0)."""
+    if p_valeur < 1e-300:
+        return "< 1e-300"
+    if p_valeur < 0.001:
+        return f"= {p_valeur:.0e}"
+    return "= " + f"{p_valeur:.2f}".replace(".", ",")
 
 
 def montrer(figure):
@@ -67,30 +68,6 @@ def choix_gravite(cle):
     if choix == "Tués seuls":
         return [2], "tués"
     return ind.GRAVE, "tués ou hospitalisés"
-
-
-def section_chiffres_cles(tables):
-    chiffres = ind.indicateurs_cles(tables)
-    annees = chiffres["annees"]
-    colonnes = st.columns(5)
-    colonnes[0].metric("Accidents corporels", entier(chiffres["accidents"]))
-    colonnes[1].metric(
-        "Accidents graves", entier(chiffres["accidents_graves"]),
-        help="Au moins un usager tué ou hospitalisé.",
-    )  # fmt: skip
-    colonnes[2].metric(
-        "Tués", entier(chiffres["tues"]),
-        help=f"Soit {chiffres['tues'] / max(annees, 1):.0f} par an en moyenne.",
-    )  # fmt: skip
-    colonnes[3].metric("Blessés hospitalisés", entier(chiffres["hospitalises"]))
-    colonnes[4].metric(
-        "Taux de gravité", pourcent(chiffres["taux_gravite"]),
-        help="Part des usagers impliqués qui sont tués ou hospitalisés.",
-    )  # fmt: skip
-    st.caption(
-        f"{entier(chiffres['usagers'])} usagers impliqués sur {annees} année(s). "
-        "Source : ONISR, BAAC 2019-2024."
-    )
 
 
 @st.fragment  # le choix du bouton ne relance que cette section
@@ -154,14 +131,17 @@ def section_h4(usagers):
         st.info("Trop peu d'usagers des deux modes avec les filtres choisis.")
         return
 
-    _, p_valeur = ind.test_khi2(h4, "mode")
+    # Un test par zone : le titre compare à zone égale, le test doit faire de même
+    p_par_zone = {
+        zone: ind.test_khi2(h4[h4["zone"] == zone], "mode")[1] for zone in taux.index
+    }
     rapport = taux["Deux-roues motorisé"] / taux["Voiture"]
     titre = (
         "À zone égale, un usager de deux-roues motorisé est "
         f"{fois(rapport.min())} à {fois(rapport.max())} fois plus souvent tué ou hospitalisé"
         if len(rapport) > 1
-        else f"Un usager de deux-roues motorisé est {fois(rapport.iloc[0])} fois plus "
-        "souvent tué ou hospitalisé"
+        else f"{rapport.index[0]} : un usager de deux-roues motorisé est "
+        f"{fois(rapport.iloc[0])} fois plus souvent tué ou hospitalisé"
     )
     montrer(
         barres_pourcentages(
@@ -169,9 +149,15 @@ def section_h4(usagers):
             couleurs=COULEURS_H4,
         )
     )  # fmt: skip
-    verdict = "H4 confirmée" if p_valeur < 0.05 else "écart non significatif"
+    tests = " ; ".join(f"{zone} p {p_texte(p)}" for zone, p in p_par_zone.items())
+    significatives = sum(p < 0.05 for p in p_par_zone.values())
+    verdict = (
+        "H4 confirmée dans chaque zone"
+        if significatives == len(p_par_zone)
+        else f"écart significatif dans {significatives} zone(s) sur {len(p_par_zone)}"
+    )
     st.caption(
-        f"Test du khi-deux sur l'ensemble : p = {p_texte(p_valeur)}, {verdict}. "
+        f"Test du khi-deux dans chaque zone : {tests}. {verdict.capitalize()}. "
         "On compare à l'intérieur de chaque zone, car les deux modes ne sont pas "
         "répartis de la même façon sur le territoire. Une association ne prouve pas "
         "une cause."
@@ -209,7 +195,6 @@ def section_evolution(usagers):
 def afficher(tables):
     """Dessine la partie « Qui » avec les tables (déjà filtrées) reçues."""
     st.header("Qui : les usagers les plus touchés")
-    section_chiffres_cles(tables)
     usagers = ind.usagers_qui(tables)
     section_modes(usagers)
     section_age(usagers)
@@ -236,6 +221,8 @@ def filtrer(tables, annees, departements):
 
 
 if __name__ == "__main__":
+    import chiffres_cles  # app/ est sur le chemin quand streamlit lance ce fichier
+
     st.set_page_config(
         page_title="Qui : accidents graves en Île-de-France", layout="wide"
     )
@@ -252,4 +239,6 @@ if __name__ == "__main__":
     if not annees or not departements:
         st.warning("Choisir au moins une année et un département.")
     else:
-        afficher(filtrer(tables, annees, departements))
+        filtrees = filtrer(tables, annees, departements)
+        chiffres_cles.afficher(filtrees)
+        afficher(filtrees)
