@@ -67,27 +67,29 @@ def zone(dep):
     return "Grande couronne"
 
 
-def taux_gravite(usagers, par):
+def taux_gravite(usagers, par, codes=GRAVE):
     """Part des usagers tués ou hospitalisés, par groupe.
 
     `par` est un nom de colonne, ou une liste de colonnes pour croiser plusieurs groupes.
+    `codes` change les gravités comptées : `[2]` donne la part des tués seuls.
     Les usagers sans gravité (ANO-06) sont exclus du calcul.
     """
     connus = usagers[usagers["grav"].notna()]
-    graves = connus["grav"].isin(GRAVE)
+    graves = connus["grav"].isin(codes)
     cles = [connus[c] for c in par] if isinstance(par, list) else connus[par]
     tableau = graves.groupby(cles).agg(usagers="size", graves="sum")
     tableau["taux"] = tableau["graves"] / tableau["usagers"]
     return tableau
 
 
-def test_khi2(usagers, par):
+def test_khi2(usagers, par, codes=GRAVE):
     """Test du khi-deux d'indépendance entre la colonne `par` et le fait d'être grave.
 
+    `codes` a le même rôle que dans `taux_gravite`.
     Renvoie le tableau de contingence et la p-valeur.
     """
     connus = usagers[usagers["grav"].notna()]
-    contingence = pd.crosstab(connus[par], connus["grav"].isin(GRAVE))
+    contingence = pd.crosstab(connus[par], connus["grav"].isin(codes))
     _, p_valeur, _, _ = chi2_contingency(contingence)
     return contingence, p_valeur
 
