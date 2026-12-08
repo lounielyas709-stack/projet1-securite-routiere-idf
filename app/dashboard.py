@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import streamlit as st
 
-from app import chiffres_cles, vue_conditions, vue_ou, vue_quand, vue_qui
+from app import chiffres_cles, theme, vue_conditions, vue_ou, vue_quand, vue_qui
 from src import indicators as ind
 from src.cleaning import load_idf
 
@@ -30,6 +30,10 @@ LIMITES = (
     "accidents graves de 2023 et 2024.\n"
     "- Le taux de gravité mesure le risque une fois l'accident arrivé, pas le risque "
     "par trajet : nous n'avons pas de données de trafic.\n"
+    "- Quand compte des accidents ; les autres panneaux comptent des usagers.\n"
+    "- Conditions met Paris à part : il est passé à 30 km/h en août 2021, et sans le "
+    "séparer l'effet de la vitesse se mélangerait à l'effet Paris (H3).\n"
+    "- Les taux ne sont affichés que pour les groupes d'au moins 500 usagers.\n"
     "- Une association ne prouve pas une cause."
 )
 
@@ -74,13 +78,14 @@ def csv_accidents(annees, departement, agg):
 
 def filtres():
     """Rangée de filtres en haut de page ; renvoie le choix sous une forme cachable."""
-    with st.container(border=True):
+    with st.container(key="filtres"):
         colonnes = st.columns([3, 2, 2, 2], vertical_alignment="bottom")
         annees = colonnes[0].slider("Années", *ANNEES, value=ANNEES)
         departement = colonnes[1].selectbox(
             "Département",
             [TOUS, *ind.NOMS_DEPARTEMENTS],
             format_func=lambda d: d if d == TOUS else f"{d} {ind.NOMS_DEPARTEMENTS[d]}",
+            key="departement",
         )
         agg = colonnes[2].selectbox("Agglomération", list(AGGLOMERATION))
         choix = (
@@ -98,18 +103,27 @@ def filtres():
     return choix
 
 
-def panneau(colonne, titre, auteur, partie, tables):
-    with colonne.container(border=True):
-        st.subheader(titre)
-        st.caption(auteur)
-        partie.panneau(tables)
+def choisir_departement(code):
+    """Clic sur la carte : le département devient le filtre de toute la page."""
+    st.session_state["departement"] = code or TOUS
+
+
+def panneau(colonne, titre, auteur, partie, tables, **options):
+    with colonne.container(key=f"panneau_{partie.__name__.split('_')[-1]}"):
+        theme.axe(titre, auteur)
+        partie.panneau(tables, **options)
 
 
 def vue_ensemble(tables):
     chiffres_cles.afficher(tables)
-    haut, bas = st.columns(2), st.columns(2)
+    haut, bas = st.columns(2, gap="medium"), st.columns(2, gap="medium")
     panneau(haut[0], "Quand", "Alexandre", vue_quand, tables)
-    panneau(haut[1], "Où", "Elyas", vue_ou, tables)
+    departement = st.session_state["departement"]
+    panneau(
+        haut[1], "Où", "Elyas", vue_ou, tables,
+        departement=None if departement == TOUS else departement,
+        choisir=choisir_departement,
+    )  # fmt: skip
     panneau(bas[0], "Conditions", "David", vue_conditions, tables)
     panneau(bas[1], "Qui", "Selyan", vue_qui, tables)
     with st.expander("Limites des données"):
@@ -118,8 +132,10 @@ def vue_ensemble(tables):
 
 def main():
     st.set_page_config(page_title="Accidents graves en Île-de-France", layout="wide")
-    st.title(
-        "Quand, où et sur qui les accidents graves frappent-ils en Île-de-France ?"
+    theme.appliquer()
+    theme.entete(
+        "Quand, où et sur qui les accidents graves frappent-ils en Île-de-France ?",
+        "Accidents corporels de la route, 2019 à 2024. Source : ONISR, fichiers BAAC.",
     )
     tables = donnees_filtrees(*filtres())
 
@@ -137,7 +153,8 @@ def main():
             st.Page(
                 lambda: vue_qui.afficher(tables), title="Détail : Qui", url_path="qui"
             ),
-        ]
+        ],
+        position="top",
     )
     page.run()
 
