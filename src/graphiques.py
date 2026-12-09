@@ -3,13 +3,14 @@
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from src.carte import PALETTE
 from src.indicators import DEBUT_APRES, FIN_AVANT
 
 COULEURS_ZONES = {"Paris": "#c2410c", "Petite couronne": "#475569"}
 COULEURS_AGG = {"Hors agglomération": "#257de0", "En agglomération": "#00b894"}
 DATE_30 = pd.Timestamp("2021-08-30")
 SOURCE = "Source : ONISR, BAAC 2019-2024"
+TAILLE_PANNEAU = (7, 3.5)  # même format pour les quatre panneaux de la vue d'ensemble
+ACCENT = "#c2410c"  # la valeur dont parle le titre
 
 
 def citer_source(ax, hauteur=-0.12):
@@ -82,19 +83,27 @@ def etiqueter(ax, tableau, notes=None):
         ax.bar_label(barres, labels=etiquettes, padding=3, fontsize=8)
 
 
-def barres_pourcentages(tableau, titre, axe, couleurs=None, notes=None):
+def barres_pourcentages(
+    tableau, titre, axe, couleurs=None, notes=None, taille=None, mise_en_avant=None
+):
     """Barres horizontales de proportions, affichées en %.
 
     `tableau` est une Series (une barre par ligne) ou un DataFrame (une barre par
     colonne dans chaque ligne), avec des valeurs entre 0 et 1. Les valeurs vides
     ne sont pas dessinées. `couleurs` associe un nom de colonne à une couleur.
     `notes` (Series seulement) ajoute un texte après le pourcentage de chaque barre.
+    `taille` impose la taille de la figure, sinon la hauteur suit le nombre de barres.
+    `mise_en_avant` (Series seulement) : la ligne dessinée en ACCENT, les autres en
+    `couleurs` (une couleur).
     """
     tableau = tableau * 100
-    nb_barres = tableau.size
-    fig, ax = plt.subplots(figsize=(9, 1.2 + 0.45 * nb_barres))
+    taille = taille or (9, 1.2 + 0.45 * tableau.size)
+    fig, ax = plt.subplots(figsize=taille)
     if isinstance(tableau, pd.Series):
-        tableau.plot.barh(ax=ax, color="#257de0", width=0.7, edgecolor="white")
+        couleur = couleurs or "#257de0"
+        if mise_en_avant is not None:
+            couleur = [ACCENT if i == mise_en_avant else couleur for i in tableau.index]
+        tableau.plot.barh(ax=ax, color=couleur, width=0.7, edgecolor="white")
     else:
         tableau.plot.barh(
             ax=ax,
@@ -111,19 +120,19 @@ def barres_pourcentages(tableau, titre, axe, couleurs=None, notes=None):
     ax.set_title(titre, loc="left")
     ax.spines[["top", "right"]].set_visible(False)
     ax.margins(x=0.12)  # place pour les étiquettes au bout des barres
-    citer_source(ax, hauteur=-0.6 / (1.2 + 0.45 * nb_barres))
+    citer_source(ax, hauteur=-0.9 / taille[1])
     fig.tight_layout()
     return fig
 
 
-def colonnes_pourcentages(tableau, titre, axe, couleurs):
+def colonnes_pourcentages(tableau, titre, axe, couleurs, taille=TAILLE_PANNEAU):
     """Colonnes groupées de proportions, en %.
 
     Un groupe par ligne de `tableau`, une colonne par colonne de `tableau`, avec des
     valeurs entre 0 et 1 ; les valeurs vides ne sont pas dessinées.
     """
     tableau = tableau * 100
-    fig, ax = plt.subplots(figsize=(9, 4.5))
+    fig, ax = plt.subplots(figsize=taille)
     tableau.plot.bar(
         ax=ax,
         color=[couleurs[c] for c in tableau.columns],
@@ -133,6 +142,8 @@ def colonnes_pourcentages(tableau, titre, axe, couleurs):
         rot=0,
     )
     etiqueter(ax, tableau)
+    ax.grid(axis="y", color="#e4e7eb")
+    ax.set_axisbelow(True)
     ax.legend(frameon=False, loc="upper left")
     ax.set_ylabel(axe)
     ax.set_xlabel("")
@@ -170,25 +181,38 @@ def courbes_par_an(tableau, titre, axe, couleurs=None):
     return fig
 
 
-def carte_chaleur(tableau, titre, legende):
-    """Tableau de comptes en couleurs, avec la valeur écrite dans chaque case.
+def par_heure(
+    serie,
+    titre,
+    axe,
+    couleur,
+    forme="barres",
+    taille=TAILLE_PANNEAU,
+    mise_en_avant=None,
+):
+    """Une valeur par heure de 0 à 23, en barres ou en courbe (graphiques d'Alexandre).
 
-    Même palette orange que la carte des départements : plus c'est foncé, plus il y a
-    d'accidents graves.
+    `mise_en_avant` : l'heure dessinée en ACCENT.
     """
-    fig, ax = plt.subplots(figsize=(7, 3.8))
-    image = ax.imshow(tableau.to_numpy(), cmap=PALETTE, aspect="auto")
-    ax.set_xticks(range(tableau.shape[1]), tableau.columns)
-    ax.set_yticks(range(tableau.shape[0]), tableau.index)
-    ax.tick_params(length=0)
-    ax.xaxis.tick_top()
-    for i in range(tableau.shape[0]):
-        for j in range(tableau.shape[1]):
-            ax.text(j, i, tableau.iat[i, j], ha="center", va="center", fontsize=8)
-    for cote in ax.spines.values():
-        cote.set_visible(False)
-    fig.colorbar(image, ax=ax, shrink=0.8, label=legende)
-    ax.set_title(titre, loc="left", pad=22)
-    citer_source(ax, hauteur=-0.1)
+    fig, ax = plt.subplots(figsize=taille)
+    if forme == "barres":
+        couleurs = [ACCENT if h == mise_en_avant else couleur for h in serie.index]
+        ax.bar(serie.index, serie, color=couleurs)
+    else:
+        ax.plot(serie.index, serie, color=couleur, marker="o", linewidth=2)
+        ax.fill_between(serie.index, serie, color=couleur, alpha=0.08)
+        if mise_en_avant is not None:
+            ax.plot(
+                mise_en_avant, serie[mise_en_avant], "o", color=ACCENT, markersize=9
+            )
+    ax.grid(axis="y", color="#e4e7eb")
+    ax.set_axisbelow(True)
+    ax.set_xticks(range(0, 24, 2), [f"{h}h" for h in range(0, 24, 2)])
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel("Heure")
+    ax.set_ylabel(axe)
+    ax.set_title(titre, loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    citer_source(ax, hauteur=-0.2)
     fig.tight_layout()
     return fig

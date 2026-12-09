@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import matplotlib.pyplot as plt
 import streamlit as st
 
+from app import graphes
+from app.theme import COMPTAGES, compter, constat
 from src import indicators as ind
 from src.cleaning import load_idf
 from src.graphiques import barres_pourcentages, courbes_par_an
@@ -204,9 +206,10 @@ GROUPES_PANNEAU = {
 
 def panneau(tables):
     """Panneau de la vue d'ensemble : taux de gravité par mode, nombre de tués en note."""
+    mot = compter("qui_compter")
     usagers = ind.usagers_qui(tables)
     usagers["groupe"] = usagers["mode"].astype(str).map(GROUPES_PANNEAU)
-    tableau = ind.taux_gravite(usagers, "groupe")
+    tableau = ind.taux_gravite(usagers, "groupe", codes=COMPTAGES[mot])
     tableau["tues"] = ind.taux_gravite(usagers, "groupe", codes=[2])["graves"]
     tableau = tableau[tableau["usagers"] >= SEUIL_USAGERS]
     if tableau.empty:
@@ -216,20 +219,11 @@ def panneau(tables):
     ordre = [g for g in dict.fromkeys(GROUPES_PANNEAU.values()) if g in tableau.index]
     tableau = tableau.loc[ordre]
     premier = tableau["taux"].idxmax()
-    titre = (
+    constat(
         f"{premier} : {pourcent(tableau.loc[premier, 'taux'])} des usagers impliqués "
-        "sont tués ou hospitalisés"
+        f"sont {mot}"
     )
-    notes = tableau["tues"].map(lambda n: f"{n} tués")
-    montrer(
-        barres_pourcentages(
-            tableau["taux"], titre, "Usagers tués ou hospitalisés (%)", notes=notes
-        )
-    )
-    st.caption(
-        "Le taux compare des groupes de tailles très différentes ; le nombre de tués "
-        "rappelle combien de personnes il représente (H4)."
-    )
+    st.altair_chart(graphes.barres_horizontales(tableau, premier, mot), width="stretch")
 
 
 def afficher(tables):

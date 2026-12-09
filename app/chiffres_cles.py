@@ -30,7 +30,7 @@ def afficher(tables):
     """Rangée des chiffres clés pour les tables (déjà filtrées) reçues."""
     chiffres = ind.indicateurs_cles(tables)
     annees = chiffres["annees"]
-    colonnes = st.columns(5)
+    colonnes = st.columns(5, gap="small")
     colonnes[0].metric("Accidents corporels", entier(chiffres["accidents"]))
     colonnes[1].metric(
         "Accidents graves", entier(chiffres["accidents_graves"]),

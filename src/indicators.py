@@ -309,50 +309,34 @@ def evolution_tues(tables):
     }
 
 
-# Axe Quand (panneau du tableau de bord)
-
-JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+# Axe Quand (panneau du tableau de bord, graphiques d'Alexandre)
 
 
-def graves_par_heure_et_jour(tables, pas=4):
-    """Accidents graves par tranche horaire (lignes) et jour de la semaine (colonnes).
+def accidents_par_heure(tables):
+    """Par heure : nombre d'accidents graves et part des accidents qui sont graves (en %).
 
-    `pas` est la largeur des tranches en heures : 4 donne 0h-4h, 4h-8h, ... 20h-24h.
+    Comme dans `src/quand.py` d'Alexandre, on compte ici des accidents, pas des usagers.
     """
     caracteristiques = tables["caracteristiques"]
-    graves = caracteristiques[
-        caracteristiques["Num_Acc"].isin(accidents_graves(tables["usagers"]))
-        & caracteristiques["heure"].notna()
-    ]
-    date = pd.to_datetime(
-        {"year": graves["an"], "month": graves["mois"], "day": graves["jour"]}
-    )
-    debut = (graves["heure"] // pas * pas).astype(int)
-    tableau = pd.crosstab(
-        debut.map(lambda h: f"{h}h-{h + pas}h").rename("heure"),
-        date.dt.dayofweek.map(dict(enumerate(JOURS))).rename("jour"),
-    )
-    ordre_heures = [f"{h}h-{h + pas}h" for h in range(0, 24, pas)]
-    return tableau.reindex(index=ordre_heures, columns=JOURS, fill_value=0)
-
-
-def accidents_par_an(tables, zones=("Paris", "Petite couronne")):
-    """Accidents corporels par année (lignes) et par zone (colonnes)."""
-    caracteristiques = tables["caracteristiques"]
-    accidents = caracteristiques.assign(zone=caracteristiques["dep"].map(zone))
-    accidents = accidents[accidents["zone"].isin(zones)]
-    return accidents.groupby(["an", "zone"]).size().unstack()
+    accidents = caracteristiques[caracteristiques["heure"].notna()]
+    grave = accidents["Num_Acc"].isin(accidents_graves(tables["usagers"]))
+    par_heure = grave.groupby(accidents["heure"].astype(int)).agg(["sum", "mean"])
+    par_heure.columns = ["graves", "part_graves"]
+    par_heure["part_graves"] *= 100
+    return par_heure.reindex(range(24), fill_value=0)
 
 
 # Axe Conditions (panneau du tableau de bord)
 
 
-def taux_par_vitesse(usagers):
-    """Taux de gravité par vitesse maximale autorisée, Paris et reste de l'IDF en colonnes.
+def taux_par_vitesse(usagers, codes=GRAVE):
+    """Taux de gravité par vitesse maximale autorisée, Paris et reste de l'IDF à part.
 
     `usagers` vient de `usagers_contexte` ; les usagers sans vitesse connue (ANO-08)
-    sont exclus par le groupement.
+    sont exclus par le groupement. `codes` comme dans `taux_gravite`.
     """
     territoire = (usagers["dep"] == "75").map({True: "Paris", False: "Reste de l'IDF"})
-    tableau = taux_gravite(usagers.assign(territoire=territoire), ["vma", "territoire"])
+    tableau = taux_gravite(
+        usagers.assign(territoire=territoire), ["vma", "territoire"], codes=codes
+    )
     return tableau
