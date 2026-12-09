@@ -93,7 +93,9 @@ def panneau(ax, contours, valeurs, norme, points, zoom):
         )  # fmt: skip
 
 
-def carte_departements(contours, valeurs, legende, points=None, titre=None):
+def carte_departements(
+    contours, valeurs, legende, points=None, titre=None, source=None
+):
     """Dessine la carte et renvoie la figure.
 
     contours : GeoJSON des départements (indicators.charger_contours)
@@ -102,6 +104,7 @@ def carte_departements(contours, valeurs, legende, points=None, titre=None):
     legende : texte sous l'échelle de couleur
     points : DataFrame avec des colonnes lat et long, dessinées en points (facultatif)
     titre : titre au-dessus des deux panneaux (facultatif)
+    source : texte écrit en bas à droite de la figure (facultatif)
     """
     valeurs = {code: float(v) for code, v in dict(valeurs).items()}  # Series acceptée
     connues = [v for v in valeurs.values() if not math.isnan(v)]
@@ -119,4 +122,6 @@ def carte_departements(contours, valeurs, legende, points=None, titre=None):
     echelle.set_label(legende)
     if titre:
         figure.suptitle(titre, x=0.02, ha="left", fontsize=12)
+    if source:
+        figure.text(0.98, -0.02, source, ha="right", va="top", fontsize=8)
     return figure

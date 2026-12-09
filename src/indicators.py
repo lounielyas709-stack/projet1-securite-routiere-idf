@@ -195,3 +195,148 @@ def avant_apres(accidents, colonne):
     tableau = totaux / nb_mois[["avant", "après"]]
     tableau["évolution"] = tableau["après"] / tableau["avant"] - 1
     return tableau, p_valeur
+
+
+# Axe Qui
+
+# Mode de déplacement d'après la catégorie du véhicule (catv) de l'usager. Un piéton
+# (catu = 3) est rattaché au véhicule qui l'a heurté : son mode vient de catu, pas de catv.
+MODES_CATV = {
+    1: "Vélo", 80: "Vélo",
+    50: "Trottinette ou EDP", 60: "Trottinette ou EDP",
+    2: "Deux-roues motorisé", 30: "Deux-roues motorisé", 31: "Deux-roues motorisé",
+    32: "Deux-roues motorisé", 33: "Deux-roues motorisé", 34: "Deux-roues motorisé",
+    41: "Deux-roues motorisé", 42: "Deux-roues motorisé", 43: "Deux-roues motorisé",
+    3: "Voiture", 7: "Voiture",
+    10: "Utilitaire",
+    13: "Poids lourd", 14: "Poids lourd", 15: "Poids lourd", 16: "Poids lourd",
+    17: "Poids lourd",
+    37: "Bus ou car", 38: "Bus ou car",
+}  # fmt: skip
+ORDRE_MODES = [
+    "Piéton", "Vélo", "Trottinette ou EDP", "Deux-roues motorisé", "Voiture",
+    "Utilitaire", "Poids lourd", "Bus ou car", "Autre",
+]  # fmt: skip
+
+LIBELLES_CATU = {1: "Conducteur", 2: "Passager", 3: "Piéton"}
+LIBELLES_SEXE = {1: "Homme", 2: "Femme"}
+
+# Tranches d'âge : enfants, adolescents, jeunes adultes (18-24, la tranche des jeunes
+# conducteurs), puis par dizaine, et 75 ans ou plus.
+BORNES_AGE = [0, 14, 18, 25, 35, 45, 55, 65, 75, 101]
+LIBELLES_AGE = [
+    "0-13", "14-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75 et +",
+]  # fmt: skip
+
+# Place dans une voiture : 1 conducteur, 2 et 6 à l'avant, 3 à 5 à l'arrière.
+PLACES_VOITURE = {
+    1: "Conducteur", 2: "Passager avant", 6: "Passager avant",
+    3: "Passager arrière", 4: "Passager arrière", 5: "Passager arrière",
+}  # fmt: skip
+
+
+def mode_deplacement(usagers):
+    """Mode de déplacement de chaque usager : piéton, ou catégorie de son véhicule."""
+    mode = usagers["catv"].map(MODES_CATV).fillna("Autre")
+    mode[usagers["catu"] == 3] = "Piéton"
+    return pd.Categorical(mode, categories=ORDRE_MODES, ordered=True)
+
+
+def usagers_qui(tables):
+    """Usagers avec le contexte de l'accident, le mode, la tranche d'âge et la place."""
+    vehicules = tables["vehicules"][["Num_Acc", "id_vehicule", "catv"]]
+    usagers = usagers_contexte(tables).merge(
+        vehicules, on=["Num_Acc", "id_vehicule"], how="left", validate="many_to_one"
+    )
+    usagers["zone"] = usagers["dep"].map(zone)
+    usagers["mode"] = mode_deplacement(usagers)
+    usagers["tranche_age"] = pd.cut(
+        usagers["age"], bins=BORNES_AGE, labels=LIBELLES_AGE, right=False
+    )
+    usagers["categorie"] = usagers["catu"].map(LIBELLES_CATU)
+    usagers["genre"] = usagers["sexe"].map(LIBELLES_SEXE)
+    en_voiture = usagers["mode"] == "Voiture"
+    usagers["place_voiture"] = usagers["place"].map(PLACES_VOITURE).where(en_voiture)
+    return usagers
+
+
+# Indicateurs clés du tableau de bord
+
+
+def indicateurs_cles(tables):
+    """Chiffres clés des tables passées, déjà filtrées par le tableau de bord.
+
+    Renvoie un dictionnaire : accidents, accidents graves, tués, blessés hospitalisés,
+    usagers impliqués, taux de gravité (part des usagers tués ou hospitalisés, hors
+    usagers sans gravité, ANO-06), nombre d'années couvertes, et l'évolution des tués
+    entre la première et la dernière année (voir `evolution_tues`).
+    """
+    usagers = tables["usagers"]
+    connus = usagers[usagers["grav"].notna()]
+    nb_graves = int(connus["grav"].isin(GRAVE).sum())
+    return {
+        "accidents": tables["caracteristiques"]["Num_Acc"].nunique(),
+        "accidents_graves": len(accidents_graves(usagers)),
+        "tues": int((usagers["grav"] == 2).sum()),
+        "hospitalises": int((usagers["grav"] == 3).sum()),
+        "usagers": len(usagers),
+        "taux_gravite": nb_graves / len(connus) if len(connus) else float("nan"),
+        "annees": tables["caracteristiques"]["an"].nunique(),
+        **evolution_tues(tables),
+    }
+
+
+def evolution_tues(tables):
+    """Tués de la dernière année comparés à ceux de la première année des tables.
+
+    Renvoie premiere_annee, derniere_annee et evolution (NaN avec une seule année).
+    """
+    annees = tables["caracteristiques"][["Num_Acc", "an"]]
+    tues = tables["usagers"].loc[tables["usagers"]["grav"] == 2, ["Num_Acc"]]
+    par_an = tues.merge(annees, on="Num_Acc", validate="many_to_one")[
+        "an"
+    ].value_counts()
+    premiere, derniere = annees["an"].min(), annees["an"].max()
+    evolution = (
+        par_an.get(derniere, 0) / par_an[premiere] - 1
+        if premiere != derniere and par_an.get(premiere, 0) > 0
+        else float("nan")
+    )
+    return {
+        "premiere_annee": premiere,
+        "derniere_annee": derniere,
+        "evolution_tues": evolution,
+    }
+
+
+# Axe Quand (panneau du tableau de bord, graphiques d'Alexandre)
+
+
+def accidents_par_heure(tables):
+    """Par heure : nombre d'accidents graves et part des accidents qui sont graves (en %).
+
+    Comme dans `src/quand.py` d'Alexandre, on compte ici des accidents, pas des usagers.
+    """
+    caracteristiques = tables["caracteristiques"]
+    accidents = caracteristiques[caracteristiques["heure"].notna()]
+    grave = accidents["Num_Acc"].isin(accidents_graves(tables["usagers"]))
+    par_heure = grave.groupby(accidents["heure"].astype(int)).agg(["sum", "mean"])
+    par_heure.columns = ["graves", "part_graves"]
+    par_heure["part_graves"] *= 100
+    return par_heure.reindex(range(24), fill_value=0)
+
+
+# Axe Conditions (panneau du tableau de bord)
+
+
+def taux_par_vitesse(usagers, codes=GRAVE):
+    """Taux de gravité par vitesse maximale autorisée, Paris et reste de l'IDF à part.
+
+    `usagers` vient de `usagers_contexte` ; les usagers sans vitesse connue (ANO-08)
+    sont exclus par le groupement. `codes` comme dans `taux_gravite`.
+    """
+    territoire = (usagers["dep"] == "75").map({True: "Paris", False: "Reste de l'IDF"})
+    tableau = taux_gravite(
+        usagers.assign(territoire=territoire), ["vma", "territoire"], codes=codes
+    )
+    return tableau

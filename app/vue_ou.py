@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import matplotlib.pyplot as plt
 import streamlit as st
 
+from app import graphes
+from app.theme import constat
 from src import indicators as ind
 from src.carte import carte_departements
 from src.cleaning import load_idf
@@ -45,19 +47,26 @@ def montrer(figure):
     plt.close(figure)  # sinon pyplot garde chaque figure ouverte en mémoire
 
 
-def section_departements(tables):
-    st.subheader("Départements")
+def graves_par_habitant(tables):
+    """Tableau par département et titre de la carte ; (None, None) sans accident grave."""
     par_departement = ind.graves_par_departement(tables, ind.charger_population())
     par_departement = par_departement.dropna(subset=["accidents_graves"])
     if par_departement.empty:
         st.info("Aucun accident grave avec les filtres choisis.")
-        return
-
+        return None, None
     premier = par_departement.iloc[0]
     titre = (
         f"Le plus d'accidents graves par habitant : {premier['departement']} "
         f"({premier['par_an_pour_100k']:.0f} par an pour 100 000 habitants)"
     )
+    return par_departement, titre
+
+
+def carte(tables):
+    """Carte des accidents graves par habitant ; renvoie le tableau par département."""
+    par_departement, titre = graves_par_habitant(tables)
+    if par_departement is None:
+        return None
     montrer(
         carte_departements(
             ind.charger_contours(),
@@ -65,13 +74,21 @@ def section_departements(tables):
             "accidents graves par an pour 100 000 habitants · points : accidents mortels",
             ind.accidents_mortels(tables),
             titre=titre,
+            source="Source : ONISR, BAAC 2019-2024 ; population légale INSEE",
         )
     )
     st.caption(
-        "Source : ONISR, BAAC 2019-2024 ; population légale INSEE. "
         "Le taux de Paris est surestimé : beaucoup de personnes y circulent sans y "
         "habiter et ne sont pas comptées dans sa population."
     )
+    return par_departement
+
+
+def section_departements(tables):
+    st.subheader("Départements")
+    par_departement = carte(tables)
+    if par_departement is None:
+        return
 
     detail = par_departement.rename(
         columns={
@@ -208,6 +225,57 @@ def section_paris_30(tables):
         "moyennes par mois. Cette évolution coïncide avec la mesure mais ne prouve pas "
         "qu'elle en est la cause : la circulation a baissé et le vélo a augmenté à "
         "Paris sur la même période, et nous n'avons pas de données de trafic."
+    )
+
+
+def panneau(tables, departement=None, choisir=None):
+    """Panneau de la vue d'ensemble : la carte, cliquable.
+
+    `departement` est le code retenu par le filtre. Un clic sur un département appelle
+    `choisir(code)` ; un clic sur le département déjà retenu appelle `choisir(None)`.
+    """
+    par_departement, titre = graves_par_habitant(tables)
+    if par_departement is None:
+        return
+    if departement is not None:
+        ligne = par_departement.iloc[0]
+        titre = (
+            f"{ligne['departement']} : {ligne['par_an_pour_100k']:.0f} accidents graves "
+            "par an pour 100 000 habitants"
+        )
+
+    # Une clé par filtre : la carte repart sans sélection après chaque choix, sinon
+    # l'ancien département resterait sélectionné et masquerait le clic suivant.
+    cle = f"ou_carte_{departement or 'tous'}"
+
+    def au_clic():
+        codes = [
+            p["code"]
+            for vue in ("idf", "zoom")
+            for p in st.session_state[f"{cle}_{vue}"]["selection"].get(f"dep_{vue}", [])
+        ]
+        if codes:
+            choisir(None if codes[0] == departement else codes[0])
+
+    constat(titre)
+    vues = graphes.carte(
+        ind.charger_contours(),
+        par_departement,
+        ind.accidents_mortels(tables),
+        departement,
+    )
+    for colonne, vue, chart in zip(st.columns([1.2, 1]), ("idf", "zoom"), vues):
+        colonne.altair_chart(
+            chart,
+            width="stretch",
+            key=f"{cle}_{vue}",
+            on_select=au_clic if choisir else "ignore",
+            selection_mode=f"dep_{vue}",
+        )
+    st.caption(
+        "Cliquer sur un département filtre tout le tableau de bord ; recliquer dessus "
+        "revient à tous les départements. Source : ONISR, BAAC 2019-2024 ; population "
+        "légale INSEE."
     )
 
 
