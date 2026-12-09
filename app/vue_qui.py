@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import matplotlib.pyplot as plt
 import streamlit as st
 
+from app import graphes
+from app.theme import COMPTAGES, compter, constat
 from src import indicators as ind
 from src.cleaning import load_idf
 from src.graphiques import barres_pourcentages, courbes_par_an
@@ -190,6 +192,38 @@ def section_evolution(usagers):
         "La hausse des blessés hospitalisés à Paris en 2023 (ANO-14) peut gonfler "
         "2023 et 2024."
     )
+
+
+# Le panneau de la vue d'ensemble regroupe vélo et trottinette, comme la maquette
+GROUPES_PANNEAU = {
+    "Piéton": "Piéton",
+    "Deux-roues motorisé": "Deux-roues motorisé",
+    "Vélo": "Vélo ou EDP",
+    "Trottinette ou EDP": "Vélo ou EDP",
+    "Voiture": "Voiture",
+}
+
+
+def panneau(tables):
+    """Panneau de la vue d'ensemble : taux de gravité par mode, nombre de tués en note."""
+    mot = compter("qui_compter")
+    usagers = ind.usagers_qui(tables)
+    usagers["groupe"] = usagers["mode"].astype(str).map(GROUPES_PANNEAU)
+    tableau = ind.taux_gravite(usagers, "groupe", codes=COMPTAGES[mot])
+    tableau["tues"] = ind.taux_gravite(usagers, "groupe", codes=[2])["graves"]
+    tableau = tableau[tableau["usagers"] >= SEUIL_USAGERS]
+    if tableau.empty:
+        st.info("Trop peu d'usagers avec les filtres choisis.")
+        return
+
+    ordre = [g for g in dict.fromkeys(GROUPES_PANNEAU.values()) if g in tableau.index]
+    tableau = tableau.loc[ordre]
+    premier = tableau["taux"].idxmax()
+    constat(
+        f"{premier} : {pourcent(tableau.loc[premier, 'taux'])} des usagers impliqués "
+        f"sont {mot}"
+    )
+    st.altair_chart(graphes.barres_horizontales(tableau, premier, mot), width="stretch")
 
 
 def afficher(tables):

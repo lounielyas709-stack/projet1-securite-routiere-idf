@@ -268,7 +268,8 @@ def indicateurs_cles(tables):
 
     Renvoie un dictionnaire : accidents, accidents graves, tués, blessés hospitalisés,
     usagers impliqués, taux de gravité (part des usagers tués ou hospitalisés, hors
-    usagers sans gravité, ANO-06) et nombre d'années couvertes.
+    usagers sans gravité, ANO-06), nombre d'années couvertes, et l'évolution des tués
+    entre la première et la dernière année (voir `evolution_tues`).
     """
     usagers = tables["usagers"]
     connus = usagers[usagers["grav"].notna()]
@@ -281,4 +282,61 @@ def indicateurs_cles(tables):
         "usagers": len(usagers),
         "taux_gravite": nb_graves / len(connus) if len(connus) else float("nan"),
         "annees": tables["caracteristiques"]["an"].nunique(),
+        **evolution_tues(tables),
     }
+
+
+def evolution_tues(tables):
+    """Tués de la dernière année comparés à ceux de la première année des tables.
+
+    Renvoie premiere_annee, derniere_annee et evolution (NaN avec une seule année).
+    """
+    annees = tables["caracteristiques"][["Num_Acc", "an"]]
+    tues = tables["usagers"].loc[tables["usagers"]["grav"] == 2, ["Num_Acc"]]
+    par_an = tues.merge(annees, on="Num_Acc", validate="many_to_one")[
+        "an"
+    ].value_counts()
+    premiere, derniere = annees["an"].min(), annees["an"].max()
+    evolution = (
+        par_an.get(derniere, 0) / par_an[premiere] - 1
+        if premiere != derniere and par_an.get(premiere, 0) > 0
+        else float("nan")
+    )
+    return {
+        "premiere_annee": premiere,
+        "derniere_annee": derniere,
+        "evolution_tues": evolution,
+    }
+
+
+# Axe Quand (panneau du tableau de bord, graphiques d'Alexandre)
+
+
+def accidents_par_heure(tables):
+    """Par heure : nombre d'accidents graves et part des accidents qui sont graves (en %).
+
+    Comme dans `src/quand.py` d'Alexandre, on compte ici des accidents, pas des usagers.
+    """
+    caracteristiques = tables["caracteristiques"]
+    accidents = caracteristiques[caracteristiques["heure"].notna()]
+    grave = accidents["Num_Acc"].isin(accidents_graves(tables["usagers"]))
+    par_heure = grave.groupby(accidents["heure"].astype(int)).agg(["sum", "mean"])
+    par_heure.columns = ["graves", "part_graves"]
+    par_heure["part_graves"] *= 100
+    return par_heure.reindex(range(24), fill_value=0)
+
+
+# Axe Conditions (panneau du tableau de bord)
+
+
+def taux_par_vitesse(usagers, codes=GRAVE):
+    """Taux de gravité par vitesse maximale autorisée, Paris et reste de l'IDF à part.
+
+    `usagers` vient de `usagers_contexte` ; les usagers sans vitesse connue (ANO-08)
+    sont exclus par le groupement. `codes` comme dans `taux_gravite`.
+    """
+    territoire = (usagers["dep"] == "75").map({True: "Paris", False: "Reste de l'IDF"})
+    tableau = taux_gravite(
+        usagers.assign(territoire=territoire), ["vma", "territoire"], codes=codes
+    )
+    return tableau
