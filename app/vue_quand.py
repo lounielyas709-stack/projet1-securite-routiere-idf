@@ -1,8 +1,9 @@
 """Partie « Quand » du tableau de bord (axe d'Alexandre) : les heures.
 
-`panneau(tables)` reçoit les tables déjà filtrées et dessine les deux graphiques de
-`src/quand.py` d'Alexandre, chacun dans un onglet : le nombre d'accidents graves par
-heure, puis la part des accidents qui sont graves.
+`panneau(tables)` reçoit les tables déjà filtrées et dessine deux graphiques, chacun
+dans un onglet : le nombre d'accidents graves par heure, puis la part des accidents qui
+sont graves. L'analyse complète (jours, mois, années, test de H1) est dans
+`notebooks/02_quand.ipynb`.
 """
 
 import streamlit as st

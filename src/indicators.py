@@ -309,13 +309,60 @@ def evolution_tues(tables):
     }
 
 
-# Axe Quand (panneau du tableau de bord, graphiques d'Alexandre)
+# Axe Quand
+
+JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
+MOIS = [
+    "Janv.", "Févr.", "Mars", "Avril", "Mai", "Juin",
+    "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc.",
+]  # fmt: skip
+
+# Lumière (lum) : 1 plein jour, 2 crépuscule ou aube, 3 à 5 nuit, selon l'éclairage public.
+PERIODES_LUM = {1: "Jour", 2: "Crépuscule ou aube", 3: "Nuit", 4: "Nuit", 5: "Nuit"}
+
+
+def accidents_quand(tables):
+    """Une ligne par accident : date, heure, jour de la semaine, zone, et grave ou non."""
+    accidents = tables["caracteristiques"][
+        ["Num_Acc", "an", "mois", "jour", "heure", "dep"]
+    ].copy()
+    accidents["date"] = pd.to_datetime(
+        {"year": accidents["an"], "month": accidents["mois"], "day": accidents["jour"]}
+    )
+    accidents["jour_semaine"] = pd.Categorical(
+        accidents["date"].dt.day_of_week.map(dict(enumerate(JOURS))),
+        categories=JOURS,
+        ordered=True,
+    )
+    accidents["zone"] = accidents["dep"].map(zone)
+    accidents["grave"] = accidents["Num_Acc"].isin(accidents_graves(tables["usagers"]))
+    return accidents
+
+
+def graves_par_date(accidents):
+    """Nombre d'accidents graves pour chaque date du calendrier, 0 compris.
+
+    Sa moyenne par jour de la semaine ou par mois compare des groupes qui n'ont pas le
+    même nombre de jours (février et juillet, par exemple).
+    """
+    calendrier = pd.date_range(
+        f"{accidents['an'].min()}-01-01", f"{accidents['an'].max()}-12-31"
+    )
+    return accidents.groupby("date")["grave"].sum().reindex(calendrier, fill_value=0)
+
+
+def usagers_quand(tables):
+    """Usagers avec le contexte de l'accident, la zone et la période (jour ou nuit)."""
+    usagers = usagers_contexte(tables)
+    usagers["zone"] = usagers["dep"].map(zone)
+    usagers["periode"] = usagers["lum"].map(PERIODES_LUM)
+    return usagers
 
 
 def accidents_par_heure(tables):
     """Par heure : nombre d'accidents graves et part des accidents qui sont graves (en %).
 
-    Comme dans `src/quand.py` d'Alexandre, on compte ici des accidents, pas des usagers.
+    On compte ici des accidents, pas des usagers.
     """
     caracteristiques = tables["caracteristiques"]
     accidents = caracteristiques[caracteristiques["heure"].notna()]

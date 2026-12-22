@@ -216,3 +216,38 @@ def par_heure(
     citer_source(ax, hauteur=-0.2)
     fig.tight_layout()
     return fig
+
+
+def colonnes(serie, titre, axe, couleur="#3a6ea5", mise_en_avant=None):
+    """Une colonne par ligne de `serie`, avec sa valeur au-dessus.
+
+    `mise_en_avant` : la ligne dessinée en ACCENT.
+    """
+    fig, ax = plt.subplots(figsize=(9, 4))
+    couleurs = [ACCENT if i == mise_en_avant else couleur for i in serie.index]
+    barres = ax.bar([str(i) for i in serie.index], serie, color=couleurs)
+    etiquettes = [f"{v:.2f}".replace(".", ",") for v in serie]
+    ax.bar_label(barres, labels=etiquettes, padding=3, fontsize=8)
+    ax.set_ylim(bottom=0)
+    ax.set_ylabel(axe)
+    ax.set_title(titre, loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    citer_source(ax)
+    fig.tight_layout()
+    return fig
+
+
+def carte_chaleur(tableau, titre, legende):
+    """Tableau jours (lignes) × heures (colonnes), plus foncé quand la valeur est haute."""
+    fig, ax = plt.subplots(figsize=(10, 3.8))
+    image = ax.imshow(
+        tableau.to_numpy(dtype=float), cmap="Oranges", aspect="auto", vmin=0
+    )
+    ax.set_xticks(range(0, 24, 2), [f"{h}h" for h in range(0, 24, 2)])
+    ax.set_yticks(range(len(tableau)), tableau.index)
+    ax.set_title(titre, loc="left")
+    ax.spines[:].set_visible(False)
+    fig.colorbar(image, ax=ax, label=legende)
+    citer_source(ax, hauteur=-0.17)
+    fig.tight_layout()
+    return fig
