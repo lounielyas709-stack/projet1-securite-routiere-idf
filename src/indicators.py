@@ -315,7 +315,7 @@ def evolution_tues(tables):
 def accidents_par_heure(tables):
     """Par heure : nombre d'accidents graves et part des accidents qui sont graves (en %).
 
-    Comme dans `src/quand.py` d'Alexandre, on compte ici des accidents, pas des usagers.
+    Comme dans `notebooks/02_quand.ipynb` d'Alexandre, on compte ici des accidents, pas des usagers.
     """
     caracteristiques = tables["caracteristiques"]
     accidents = caracteristiques[caracteristiques["heure"].notna()]
