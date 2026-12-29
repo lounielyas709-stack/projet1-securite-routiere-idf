@@ -326,7 +326,39 @@ def accidents_par_heure(tables):
     return par_heure.reindex(range(24), fill_value=0)
 
 
-# Axe Conditions (panneau du tableau de bord)
+# Axe Conditions
+
+# Libellés de la notice BAAC, et la colonne de chaque condition
+LIBELLES_LUM = {
+    1: "Plein jour", 2: "Crépuscule ou aube", 3: "Nuit sans éclairage public",
+    4: "Nuit, éclairage éteint", 5: "Nuit, éclairage allumé",
+}  # fmt: skip
+LIBELLES_ATM = {
+    1: "Normale", 2: "Pluie légère", 3: "Pluie forte", 4: "Neige ou grêle",
+    5: "Brouillard ou fumée", 6: "Vent fort ou tempête", 7: "Temps éblouissant",
+    8: "Temps couvert", 9: "Autre",
+}  # fmt: skip
+LIBELLES_SURF = {
+    1: "Normale", 2: "Mouillée", 3: "Flaques", 4: "Inondée", 5: "Enneigée", 6: "Boue",
+    7: "Verglacée", 8: "Corps gras ou huile", 9: "Autre",
+}  # fmt: skip
+LIBELLES_COL = {
+    1: "Deux véhicules, frontale", 2: "Deux véhicules, par l'arrière",
+    3: "Deux véhicules, par le côté", 4: "Trois véhicules et plus, en chaîne",
+    5: "Trois véhicules et plus, multiples", 6: "Autre collision", 7: "Sans collision",
+}  # fmt: skip
+CONDITIONS = {
+    "Lumière": ("lum", LIBELLES_LUM),
+    "Météo": ("atm", LIBELLES_ATM),
+    "Chaussée": ("surf", LIBELLES_SURF),
+    "Collision": ("col", LIBELLES_COL),
+}
+
+
+def usagers_du_territoire(usagers, territoire):
+    """Usagers de « Paris » ou du « Reste de l'IDF »."""
+    paris = usagers["dep"] == "75"
+    return usagers[paris if territoire == "Paris" else ~paris]
 
 
 def taux_par_vitesse(usagers, codes=GRAVE):

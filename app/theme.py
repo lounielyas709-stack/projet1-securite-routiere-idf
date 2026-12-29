@@ -17,7 +17,7 @@ CSS = """
     padding: 2.5rem 2rem 2rem; max-width: 1800px;
 }
 .entete h1 { font-size: 2.1rem; font-weight: 700; padding: 0; margin: 0; }
-.entete p { color: #52606d; margin: 0.3rem 0 0.8rem; }
+.entete p.sous-titre { color: #52606d; margin: 0.3rem 0 0.8rem; }
 .st-key-filtres, [class*="st-key-panneau"], [data-testid="stMetric"] {
     background: #ffffff;
     border: 1px solid #e4e0d8;
@@ -38,7 +38,8 @@ CSS = """
     text-transform: uppercase; letter-spacing: 0.08em;
 }
 .axe-auteur { color: #7b8794; font-size: 0.95rem; }
-.constat {
+/* sélecteur long : avec « .constat » seul, Streamlit impose sa taille de texte */
+[data-testid="stMarkdownContainer"] p.constat {
     font-size: 1.35rem; font-weight: 600; line-height: 1.3;
     min-height: 3.5rem; margin: 0.35rem 0 0.2rem;
 }
@@ -69,7 +70,7 @@ def appliquer():
 def entete(titre, sous_titre):
     st.markdown(
         f'<div class="entete"><h1>{html.escape(titre)}</h1>'
-        f"<p>{html.escape(sous_titre)}</p></div>",
+        f'<p class="sous-titre">{html.escape(sous_titre)}</p></div>',
         unsafe_allow_html=True,
     )
 

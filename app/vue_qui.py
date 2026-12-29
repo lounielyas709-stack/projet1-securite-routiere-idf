@@ -206,9 +206,15 @@ GROUPES_PANNEAU = {
 
 def panneau(tables):
     """Panneau de la vue d'ensemble : taux de gravité par mode, nombre de tués en note."""
-    mot = compter("qui_compter")
+    # La jointure est lente : elle reste hors du fragment, le bouton ne la refait pas
     usagers = ind.usagers_qui(tables)
     usagers["groupe"] = usagers["mode"].astype(str).map(GROUPES_PANNEAU)
+    graphe_modes(usagers)
+
+
+@st.fragment  # le bouton ne relance que cette fonction, pas toute la page
+def graphe_modes(usagers):
+    mot = compter("qui_compter")
     tableau = ind.taux_gravite(usagers, "groupe", codes=COMPTAGES[mot])
     tableau["tues"] = ind.taux_gravite(usagers, "groupe", codes=[2])["graves"]
     tableau = tableau[tableau["usagers"] >= SEUIL_USAGERS]

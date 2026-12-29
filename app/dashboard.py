@@ -134,7 +134,7 @@ def main():
     st.set_page_config(page_title="Accidents graves en Île-de-France", layout="wide")
     theme.appliquer()
     theme.entete(
-        "Quand, où et sur qui les accidents graves frappent-ils en Île-de-France ?",
+        "Accidents graves en Île-de-France : quand, où, dans quelles conditions, qui ?",
         "Accidents corporels de la route, 2019 à 2024. Source : ONISR, fichiers BAAC.",
     )
     tables = donnees_filtrees(*filtres())
@@ -149,6 +149,11 @@ def main():
             ),
             st.Page(
                 lambda: vue_ou.afficher(tables), title="Détail : Où", url_path="ou"
+            ),
+            st.Page(
+                lambda: vue_conditions.afficher(tables),
+                title="Détail : Conditions",
+                url_path="conditions",
             ),
             st.Page(
                 lambda: vue_qui.afficher(tables), title="Détail : Qui", url_path="qui"
