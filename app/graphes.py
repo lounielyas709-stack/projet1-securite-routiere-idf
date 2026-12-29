@@ -15,6 +15,7 @@ HAUTEUR = 340
 TEXTE = 14  # taille des textes des graphiques, lisible au vidéoprojecteur
 ORANGES = ["#feecd9", "#fdc38d", "#f87f2c"]  # même dégradé que la carte Matplotlib
 GRIS_ABSENT = "#e5e7eb"
+BLEU_PARIS, BLEU_RESTE = "#6c96c1", "#1f4468"  # contrastés, lisibles au vidéoprojecteur
 
 
 def nombre(n):
@@ -109,6 +110,8 @@ def colonnes_groupees(tableau, mot):
     df[f"Usagers {mot}"] = df["graves"].map(nombre)
     ordre = sorted(df["Vitesse"].unique(), key=lambda v: float(v.split()[0]))
     survol = alt.selection_point(on="pointerover", fields=["Vitesse", "Territoire"])
+    # Le titre parle du taux le plus haut : cette colonne est en ACCENT, comme ailleurs
+    haut = df.loc[df["taux_pct"].idxmax()]
     base = alt.Chart(df).encode(
         x=alt.X("Vitesse:N", sort=ordre, title=None, axis=alt.Axis(labelAngle=0)),
         xOffset=alt.XOffset("Territoire:N", sort=["Paris", "Reste de l'IDF"]),
@@ -117,10 +120,17 @@ def colonnes_groupees(tableau, mot):
                  f"Usagers {mot}:N"],
     )  # fmt: skip
     barres = base.mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
-        color=alt.Color(
-            "Territoire:N",
-            scale=alt.Scale(domain=["Paris", "Reste de l'IDF"], range=[ACCENT, BLEU]),
-            legend=alt.Legend(title=None, orient="top-left", direction="vertical"),
+        color=alt.condition(
+            (alt.datum.Vitesse == haut["Vitesse"])
+            & (alt.datum.Territoire == haut["Territoire"]),
+            alt.value(ACCENT),
+            alt.Color(
+                "Territoire:N",
+                scale=alt.Scale(
+                    domain=["Paris", "Reste de l'IDF"], range=[BLEU_PARIS, BLEU_RESTE]
+                ),
+                legend=alt.Legend(title=None, orient="top-left", direction="vertical"),
+            ),
         ),
         opacity=alt.condition(survol, alt.value(1), alt.value(0.85)),
     )
@@ -144,10 +154,14 @@ def barres_horizontales(tableau, mise_en_avant, mot):
     df["etiquette"] = df["Taux"] + " · " + df["Tués"] + " tués"
     survol = alt.selection_point(on="pointerover", fields=["Groupe"], empty=False)
     base = alt.Chart(df).encode(
-        y=alt.Y("Groupe:N", sort=list(df["Groupe"]), title=None),
+        y=alt.Y(
+            "Groupe:N", sort=list(df["Groupe"]), title=None,
+            axis=alt.Axis(labelLimit=260),  # sinon « Deux-roues motorisé » est coupé
+        ),
         x=alt.X(
             "taux_pct:Q", title=f"Usagers {mot} (%)",
             scale=alt.Scale(domain=[0, df["taux_pct"].max() * 1.45]),
+            axis=alt.Axis(grid=False, tickCount=6),
         ),
         tooltip=["Groupe:N", "Taux:N", "Usagers impliqués:N", f"Usagers {mot}:N", "Tués:N"],
     )  # fmt: skip
@@ -155,7 +169,7 @@ def barres_horizontales(tableau, mise_en_avant, mot):
         alt.datum.Groupe == mise_en_avant, alt.value(ACCENT), alt.value(BLEU_CLAIR)
     )
     barres = base.mark_bar(
-        cornerRadiusTopRight=3, cornerRadiusBottomRight=3, size=44
+        cornerRadiusTopRight=3, cornerRadiusBottomRight=3, size=min(44, 200 // len(df))
     ).encode(
         color=couleur,
         stroke=alt.condition(survol, alt.value("#1f2933"), alt.value(None)),
